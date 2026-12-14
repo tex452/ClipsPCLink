@@ -1409,7 +1409,7 @@ class FfiModel with ChangeNotifier {
       } else {
         final optSession = await bind.sessionGetOption(
             sessionId: sessionId, arg: kOptionTouchMode);
-        _touchMode = optSession != '';
+        _touchMode = optSession != '' || isMobile;
       }
     }
     if (isMobile) {
