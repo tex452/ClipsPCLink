@@ -21,6 +21,8 @@ jobs:
 
   build-android-arm64:
     needs: [generate-bridge]
+    permissions:
+      contents: write
     name: build ClipsPCLink apk (arm64)
     runs-on: ubuntu-24.04
     steps:
@@ -153,3 +155,11 @@ jobs:
         with:
           name: ClipsPCLink-arm64
           path: ClipsPCLink-arm64.apk
+
+      - name: Publish to the Latest release
+        uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1
+        with:
+          tag_name: latest
+          name: ClipsPCLink (latest build)
+          prerelease: false
+          files: ClipsPCLink-arm64.apk
