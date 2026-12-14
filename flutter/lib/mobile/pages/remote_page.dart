@@ -24,6 +24,7 @@ import '../../models/platform_model.dart';
 import '../../models/shortcut_model.dart';
 import '../../utils/image.dart';
 import '../widgets/dialog.dart';
+import '../widgets/clips_keyboard.dart';
 import '../widgets/custom_scale_widget.dart';
 
 final initText = '1' * 1024;
@@ -103,6 +104,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   final FocusNode _mobileFocusNode = FocusNode();
   final FocusNode _physicalFocusNode = FocusNode();
   var _showEdit = false; // use soft keyboard
+  var _showClipsKeyboard = false;
 
   Worker? _waylandKeyboardGateWorker;
   bool _waylandKeyboardGateInitialized = false;
@@ -652,7 +654,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                               IconButton(
                                   color: Colors.white,
                                   icon: Icon(Icons.keyboard),
-                                  onPressed: openKeyboard),
+                                  onPressed: () => setState(() =>
+                                      _showClipsKeyboard = !_showClipsKeyboard)),
                               if (bind.mainGetBuildinOption(
                                       key: kOptionHideToolbarKeyboardSettings) !=
                                   'Y')
@@ -731,6 +734,16 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
         if (gFFI.ffiModel.touchMode)
           FloatingMouse(
             ffi: gFFI,
+          ),
+        if (_showClipsKeyboard)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: ClipsKeyboard(
+              inputModel: inputModel,
+              onHide: () => setState(() => _showClipsKeyboard = false),
+            ),
           ),
       ]);
 
