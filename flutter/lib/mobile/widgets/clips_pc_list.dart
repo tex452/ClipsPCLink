@@ -6,7 +6,7 @@ import '../../common.dart';
 /// An empty address hides that computer until it is filled in.
 const List<MapEntry<String, String>> kClipsPCs = [
   MapEntry('Alienware', '100.84.242.22'),
-  MapEntry('i9', ''),
+  MapEntry('i9', '100.106.194.70'),
 ];
 
 Widget buildClipsPCList(BuildContext context) {
