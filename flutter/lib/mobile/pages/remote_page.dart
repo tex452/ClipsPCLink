@@ -605,6 +605,23 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> _switchVirtualDesktop({required bool next}) async {
+    final sessionId = gFFI.sessionId;
+    if (await bind.sessionGetKeyboardMode(sessionId: sessionId) !=
+        kKeyMapMode) {
+      await bind.sessionSetKeyboardMode(
+          sessionId: sessionId, value: kKeyMapMode);
+    }
+    const win = 0xe3, ctrl = 0xe0, right = 0x4f, left = 0x50;
+    final arrow = next ? right : left;
+    for (final hid in [win, ctrl, arrow]) {
+      inputModel.newKeyboardMode('', hid, true, false);
+    }
+    for (final hid in [arrow, ctrl, win]) {
+      inputModel.newKeyboardMode('', hid, false, false);
+    }
+  }
+
   void _switchToNextMonitor() {
     final pi = gFFI.ffiModel.pi;
     final count = pi.displays.length;
@@ -670,6 +687,15 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                                     color: Colors.white,
                                     icon: Icon(Icons.screen_share),
                                     onPressed: _switchToNextMonitor),
+                              GestureDetector(
+                                onLongPress: () =>
+                                    _switchVirtualDesktop(next: false),
+                                child: IconButton(
+                                    color: Colors.white,
+                                    icon: Icon(Icons.view_carousel),
+                                    onPressed: () =>
+                                        _switchVirtualDesktop(next: true)),
+                              ),
                               if (bind.mainGetBuildinOption(
                                       key: kOptionHideToolbarKeyboardSettings) !=
                                   'Y')
