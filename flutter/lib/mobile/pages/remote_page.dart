@@ -605,6 +605,15 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     );
   }
 
+  void _switchToNextMonitor() {
+    final pi = gFFI.ffiModel.pi;
+    final count = pi.displays.length;
+    if (count <= 1) return;
+    final current = pi.currentDisplay;
+    final next = current == kAllDisplayValue ? 0 : (current + 1) % count;
+    openMonitorInTheSameTab(next, gFFI, pi);
+  }
+
   Widget getBottomAppBar() {
     final ffiModel = Provider.of<FfiModel>(context);
     return BottomAppBar(
@@ -656,6 +665,11 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                                   icon: Icon(Icons.keyboard),
                                   onPressed: () => setState(() =>
                                       _showClipsKeyboard = !_showClipsKeyboard)),
+                              if (gFFI.ffiModel.pi.displays.length > 1)
+                                IconButton(
+                                    color: Colors.white,
+                                    icon: Icon(Icons.screen_share),
+                                    onPressed: _switchToNextMonitor),
                               if (bind.mainGetBuildinOption(
                                       key: kOptionHideToolbarKeyboardSettings) !=
                                   'Y')
