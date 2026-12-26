@@ -1355,10 +1355,6 @@ void showOptions(
     BuildContext context, String id, OverlayDialogManager dialogManager) async {
   var displays = <Widget>[];
   final pi = gFFI.ffiModel.pi;
-  final image = gFFI.ffiModel.getConnectionImageText();
-  if (image != null) {
-    displays.add(Padding(padding: const EdgeInsets.only(top: 8), child: image));
-  }
   final privacyModeState = PrivacyModeState.find(id);
   if (pi.displays.length > 1 &&
       pi.currentDisplay != kAllDisplayValue &&
