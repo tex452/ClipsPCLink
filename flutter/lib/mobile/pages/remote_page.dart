@@ -105,6 +105,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   final FocusNode _physicalFocusNode = FocusNode();
   var _showEdit = false; // use soft keyboard
   var _showClipsKeyboard = false;
+  var _monitorBeforeAll = 0;
 
   Worker? _waylandKeyboardGateWorker;
   bool _waylandKeyboardGateInitialized = false;
@@ -627,8 +628,25 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     final count = pi.displays.length;
     if (count <= 1) return;
     final current = pi.currentDisplay;
-    final next = current == kAllDisplayValue ? 0 : (current + 1) % count;
+    // From the "all monitors" view, go back to the monitor shown before it.
+    final next = current == kAllDisplayValue
+        ? (_monitorBeforeAll < count ? _monitorBeforeAll : 0)
+        : (current + 1) % count;
     openMonitorInTheSameTab(next, gFFI, pi);
+  }
+
+  void _showAllMonitors() async {
+    final pi = gFFI.ffiModel.pi;
+    if (pi.displays.length <= 1 || pi.currentDisplay == kAllDisplayValue) {
+      return;
+    }
+    _monitorBeforeAll = pi.currentDisplay;
+    openMonitorInTheSameTab(kAllDisplayValue, gFFI, pi, updateCursorPos: false);
+    // Settle the view style first, then zoom out to show every monitor.
+    await gFFI.canvasModel.updateViewStyle();
+    if (mounted && pi.currentDisplay == kAllDisplayValue) {
+      gFFI.canvasModel.fitToScreen();
+    }
   }
 
   Widget getBottomAppBar() {
@@ -683,10 +701,13 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                                   onPressed: () => setState(() =>
                                       _showClipsKeyboard = !_showClipsKeyboard)),
                               if (gFFI.ffiModel.pi.displays.length > 1)
-                                IconButton(
-                                    color: Colors.white,
-                                    icon: Icon(Icons.screen_share),
-                                    onPressed: _switchToNextMonitor),
+                                GestureDetector(
+                                  onLongPress: _showAllMonitors,
+                                  child: IconButton(
+                                      color: Colors.white,
+                                      icon: Icon(Icons.screen_share),
+                                      onPressed: _switchToNextMonitor),
+                                ),
                               GestureDetector(
                                 onLongPress: () =>
                                     _switchVirtualDesktop(next: false),
@@ -1293,6 +1314,21 @@ class ImagePaint extends StatelessWidget {
       }
     }
     final adjust = c.getAdjustY();
+    final rect = ffiModel.rect;
+    if (ffiModel.pi.currentDisplay == kAllDisplayValue && rect != null) {
+      final displays = ffiModel.pi.displays;
+      return Stack(children: [
+        for (final e in m.allDisplayImages.entries)
+          if (e.key >= 0 && e.key < displays.length)
+            CustomPaint(
+              painter: ImagePainter(
+                  image: e.value,
+                  x: c.x / s + displays[e.key].x - rect.left,
+                  y: (c.y + adjust) / s + displays[e.key].y - rect.top,
+                  scale: s),
+            ),
+      ]);
+    }
     return CustomPaint(
       painter: ImagePainter(
           image: m.image, x: c.x / s, y: (c.y + adjust) / s, scale: s),

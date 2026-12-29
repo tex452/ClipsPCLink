@@ -1952,6 +1952,36 @@ class ImageModel with ChangeNotifier {
 
   clearImage() => _image = null;
 
+  // mobile only: the latest picture of each display while all displays are shown.
+  final Map<int, ui.Image> _allDisplayImages = {};
+  Map<int, ui.Image> get allDisplayImages => _allDisplayImages;
+
+  void _clearAllDisplayImages() {
+    for (final image in _allDisplayImages.values) {
+      image.dispose();
+    }
+    _allDisplayImages.clear();
+  }
+
+  // mobile only: keep the pictures we already have when switching between one
+  // display and all displays, so the screen does not go blank.
+  void onMobileSwitchDisplay(int from, int to) {
+    if (from == to) return;
+    if (to == kAllDisplayValue) {
+      _clearAllDisplayImages();
+      final image = _image;
+      if (image != null) _allDisplayImages[from] = image.clone();
+    } else if (from == kAllDisplayValue) {
+      final image = _allDisplayImages.remove(to);
+      if (image != null) {
+        _image?.dispose();
+        _image = image;
+      }
+      _clearAllDisplayImages();
+    }
+    notifyListeners();
+  }
+
   bool _webDecodingRgba = false;
   final List<Uint8List> _webRgbaList = List.empty(growable: true);
   webOnRgba(int display, Uint8List rgba) async {
@@ -2003,6 +2033,24 @@ class ImageModel with ChangeNotifier {
       image?.dispose();
       return;
     }
+    final pi = parent.target?.ffiModel.pi;
+    if (isMobile && image != null && pi != null && pi.displays.length > 1) {
+      if (pi.currentDisplay == kAllDisplayValue) {
+        _allDisplayImages.remove(display)?.dispose();
+        _allDisplayImages[display] = image;
+        if (_image == null) {
+          await update(image.clone());
+        } else {
+          notifyListeners();
+        }
+        return;
+      }
+      if (display != pi.currentDisplay) {
+        // A late frame of the display we just left.
+        image.dispose();
+        return;
+      }
+    }
     await update(image);
   }
 
@@ -2022,6 +2070,7 @@ class ImageModel with ChangeNotifier {
     if (_disposeIfStale(image, isCurrentSession)) return;
     _image?.dispose();
     _image = image;
+    if (image == null) _clearAllDisplayImages();
     if (image != null) notifyListeners();
   }
 
@@ -2033,11 +2082,23 @@ class ImageModel with ChangeNotifier {
   }
 
   // mobile only
+  Size get _contentSize {
+    final ffiModel = parent.target?.ffiModel;
+    final rect = ffiModel?.rect;
+    if (ffiModel?.pi.currentDisplay == kAllDisplayValue &&
+        rect != null &&
+        !rect.isEmpty) {
+      return rect.size;
+    }
+    return Size(_image!.width.toDouble(), _image!.height.toDouble());
+  }
+
+  // mobile only
   double get maxScale {
     if (_image == null) return 1.5;
     final size = parent.target!.canvasModel.getSize();
-    final xscale = size.width / _image!.width;
-    final yscale = size.height / _image!.height;
+    final xscale = size.width / _contentSize.width;
+    final yscale = size.height / _contentSize.height;
     return max(1.5, max(xscale, yscale));
   }
 
@@ -2045,8 +2106,8 @@ class ImageModel with ChangeNotifier {
   double get minScale {
     if (_image == null) return 1.5;
     final size = parent.target!.canvasModel.getSize();
-    final xscale = size.width / _image!.width;
-    final yscale = size.height / _image!.height;
+    final xscale = size.width / _contentSize.width;
+    final yscale = size.height / _contentSize.height;
     return min(xscale, yscale) / 1.5;
   }
 
@@ -2066,6 +2127,7 @@ class ImageModel with ChangeNotifier {
   void disposeImage() {
     _image?.dispose();
     _image = null;
+    _clearAllDisplayImages();
   }
 }
 
@@ -2764,6 +2826,18 @@ class CanvasModel with ChangeNotifier {
     if (isMobile) {
       isMobileCanvasChanged = true;
     }
+    notifyListeners();
+  }
+
+  // mobile only: zoom out so that everything in the current view is visible.
+  void fitToScreen() {
+    updateSize();
+    final w = getDisplayWidth();
+    final h = getDisplayHeight();
+    if (w <= 0 || h <= 0 || size.width <= 0 || size.height <= 0) return;
+    _scale = min(size.width / w, size.height / h);
+    _x = (size.width - w * _scale) / 2;
+    _y = (size.height - h * _scale) / 2;
     notifyListeners();
   }
 
